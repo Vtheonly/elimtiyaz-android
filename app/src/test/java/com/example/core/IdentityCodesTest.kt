@@ -183,4 +183,74 @@ class IdentityCodesTest {
         assertEquals(parentCodeRun1, parentCodeRun2)
         assertEquals(activationCodeRun1, activationCodeRun2)
     }
+
+    // ── deterministicStudentCode (E2.6 / BUG-004 — cross-platform parity) ─
+
+    @Test
+    fun `student code is deterministic for identical inputs`() {
+        val input = StudentCodeInput(
+            displayName = "KHELIFI Omar",
+            firstName = "Omar",
+            lastName = "Khelifi",
+        )
+        assertEquals(
+            deterministicStudentCode(2026, "parent-1", input),
+            deterministicStudentCode(2026, "parent-1", input),
+        )
+    }
+
+    @Test
+    fun `student code includes the ELV-year prefix`() {
+        val code = deterministicStudentCode(2026, "parent-1", StudentCodeInput(firstName = "Omar"))
+        assertTrue("Code should start with ELV-2026-: $code", code.startsWith("ELV-2026-"))
+    }
+
+    @Test
+    fun `student code excludes empty identity fields from the hash (the parent rule)`() {
+        // The canonical cross-platform rule: empty/whitespace fields are
+        // dropped (per-field trim) — NOT joined as raw noise.
+        val withEmpty = deterministicStudentCode(
+            2026,
+            "parent-1",
+            StudentCodeInput(displayName = "   ", firstName = "A", lastName = "B"),
+        )
+        val without = deterministicStudentCode(
+            2026,
+            "parent-1",
+            StudentCodeInput(firstName = "A", lastName = "B"),
+        )
+        assertEquals(withEmpty, without)
+    }
+
+    @Test
+    fun `sparse student identity hashes exactly the non-empty fields`() {
+        // ("", {"firstName": "A"}) → hash("A") — the old rule hashed "||A|".
+        val code = deterministicStudentCode(2026, "", StudentCodeInput(firstName = "A"))
+        assertEquals("ELV-2026-${stableHash("A")}", code)
+    }
+
+    @Test
+    fun `empty student identity NEVER falls to a random suffix (retry-stable)`() {
+        // T-018 parity: the old Math.random() fallback created a DIFFERENT
+        // code on every retry — the duplicate-on-retry hazard (the server
+        // dedup IS the code). Two calls with empty identity MUST converge.
+        val run1 = deterministicStudentCode(2026, "", StudentCodeInput(displayName = " "))
+        val run2 = deterministicStudentCode(2026, "", StudentCodeInput(displayName = " "))
+        assertEquals(run1, run2)
+        // And it is the stable orphan-student lane, not a random 6-digit one.
+        assertEquals("ELV-2026-${stableHash("orphan-student")}", run1)
+    }
+
+    @Test
+    fun `re-running batchRegister on the same student produces the SAME code`() {
+        val input = StudentCodeInput(
+            displayName = "KHELIFI Omar",
+            firstName = "Omar",
+            lastName = "Khelifi",
+        )
+        assertEquals(
+            deterministicStudentCode(2026, "parent-1", input),
+            deterministicStudentCode(2026, "parent-1", input),
+        )
+    }
 }

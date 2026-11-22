@@ -109,17 +109,26 @@ fun deterministicStudentCode(
     parentId: String,
     input: StudentCodeInput,
 ): String {
-    val identity = listOf(
-        parentId,
-        input.displayName,
-        input.firstName,
-        input.lastName,
-    ).joinToString("|").trim()
+    // CANONICAL (BUG-004 / cross-platform equivalence): filter out BOTH null
+    // and EMPTY identity fields (after per-field trim) before joining — the
+    // SAME rule as [deterministicParentCode] and the desktop's
+    // deterministicStudentCode. Previously the raw 4-part join embedded
+    // `||` noise for sparse identities, and the empty-identity lane fell to
+    // a RANDOM suffix (the DRIFT-001 duplicate-on-retry hazard the parent
+    // side already killed in T-018) — a lost response + retry could create
+    // a duplicate student server-side (the dedup match IS the code).
+    val identity = listOfNotNull(
+        parentId.trim().takeIf { it.isNotEmpty() },
+        input.displayName?.trim()?.takeIf { it.isNotEmpty() },
+        input.firstName?.trim()?.takeIf { it.isNotEmpty() },
+        input.lastName?.trim()?.takeIf { it.isNotEmpty() },
+    ).joinToString("|")
     val suffix = if (identity.isNotEmpty()) {
         stableHash(identity)
     } else {
-        val random = (Math.random() * 1_000_000L).toInt()
-        random.toString(10).padStart(6, '0').take(6)
+        // T-018 parity: NO random fallback — a stable default (the desktop's
+        // 'orphan-student' seed).
+        stableHash("orphan-student")
     }
     return "ELV-$year-$suffix"
 }
