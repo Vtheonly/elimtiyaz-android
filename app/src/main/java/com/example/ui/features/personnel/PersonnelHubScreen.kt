@@ -12,8 +12,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import com.example.core.Role
 import com.example.core.Session
 import com.example.ui.designsystem.components.tabs.ElScrollableTabRow
 import com.example.ui.designsystem.theme.ElTheme
@@ -32,61 +30,43 @@ fun PersonnelHubScreen(
     onNavigateToRollCall: (String) -> Unit = {},
     onNavigateToGradeEntry: (String) -> Unit = {},
 ) {
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-    val isTeacher = session.role == Role.TEACHER
-
-    val tabs = buildList {
-        if (isTeacher) add("Mon espace")
-        add("Employés")
-        add("Activité")
-        add("Audit")
-        // T-541 / OPS-324: the permission-gated "Tournées" tab REMOVED with
-        // the GPS Tournées feature (ACCESS_DRIVER_MODE no longer exists).
-        add("Session")
+    PersonnelTabs(session) { page ->
+        when (page) {
+            PersonnelPage.WORKSPACE -> TeacherWorkspaceScreen(
+                session = session,
+                onNavigateToRollCall = onNavigateToRollCall,
+                onNavigateToGradeEntry = onNavigateToGradeEntry,
+            )
+            PersonnelPage.DIRECTORY -> EmployeeDirectoryScreen(session, onNavigateToPersonnelDetail = onNavigateToPersonnelDetail)
+            PersonnelPage.ACTIVITY -> ReleveScreen(session, onNavigateToReleve = onNavigateToReleve)
+            PersonnelPage.AUDIT -> AuditStreamScreen(session, onNavigateToAuditLog = onNavigateToAuditLog)
+            PersonnelPage.SESSION -> SignOutScreen(session, onNavigateToProfile = onNavigateToProfile)
+        }
     }
+}
 
-    BackHandler(enabled = selectedTab != 0) {
+@Composable
+internal fun PersonnelTabs(session: Session, content: @Composable (PersonnelPage) -> Unit) {
+    val pages = personnelPages(session)
+    if (pages.isEmpty()) return
+    var selectedTab by rememberSaveable(session.userId, session.tenantId, pages) { mutableIntStateOf(0) }
+    val current = selectedTab.coerceIn(pages.indices)
+
+    BackHandler(enabled = current != 0) {
         selectedTab = 0
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // T-460 pass F: the DS scrollable tab row (the role-dependent tab
-        // list can reach 6 — the scrollable variant, as in the Financials hub).
         ElScrollableTabRow(
-            tabs = tabs,
-            selectedIndex = selectedTab,
+            tabs = pages.map { it.label },
+            selectedIndex = current,
             onSelected = { selectedTab = it },
         )
         Box(
             modifier = Modifier.fillMaxSize().padding(horizontal = ElTheme.spacing.lg, vertical = ElTheme.spacing.sm),
             contentAlignment = Alignment.TopStart,
         ) {
-            when (selectedTab) {
-                0 -> if (isTeacher) {
-                    TeacherWorkspaceScreen(
-                        session = session,
-                        onNavigateToRollCall = onNavigateToRollCall,
-                        onNavigateToGradeEntry = onNavigateToGradeEntry,
-                    )
-                } else {
-                    EmployeeDirectoryScreen(session, onNavigateToPersonnelDetail = onNavigateToPersonnelDetail)
-                }
-                else -> when (tabs[selectedTab]) {
-                    "Employés" -> EmployeeDirectoryScreen(session, onNavigateToPersonnelDetail = onNavigateToPersonnelDetail)
-                    "Activité" -> ReleveScreen(session, onNavigateToReleve = onNavigateToReleve)
-                    "Audit" -> AuditStreamScreen(session, onNavigateToAuditLog = onNavigateToAuditLog)
-                    // T-541 / OPS-324: the "Tournées" branch (DriverRoutingEntry)
-                    // REMOVED with the GPS Tournées feature.
-                    // T-460 pass J (F-11): the session tab is now a redirect
-                    // to the single Profile surface (owner decision).
-                    "Session" -> SignOutScreen(session, onNavigateToProfile = onNavigateToProfile)
-                    else -> SignOutScreen(session, onNavigateToProfile = onNavigateToProfile)
-                }
-            }
+            content(pages[current])
         }
     }
 }
-
-// T-541 / OPS-324 (180th session): DriverRoutingEntry (the "Mode chauffeur
-// — Tournées" launch button + the workflows monitor shortcut) REMOVED with
-// the GPS Tournées feature — the routing screens it launched are deleted.

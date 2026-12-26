@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.example.core.Permission
 import com.example.core.Session
 import com.example.ui.designsystem.components.button.ElButton
 import com.example.ui.designsystem.components.button.ElButtonVariant
@@ -114,14 +115,14 @@ fun TeacherWorkspaceScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(ElTheme.spacing.sm),
                         ) {
-                            ElButton(
+                            if (session.can(Permission.ROLL_CALL)) ElButton(
                                 text = "Appel",
                                 onClick = { onNavigateToRollCall(cls.id) },
                                 variant = ElButtonVariant.SECONDARY,
                                 icon = Icons.Default.CheckCircle,
                                 modifier = Modifier.weight(1f),
                             )
-                            ElButton(
+                            if (session.can(Permission.ENTER_GRADES)) ElButton(
                                 text = "Notes",
                                 onClick = { onNavigateToGradeEntry(cls.id) },
                                 variant = ElButtonVariant.SECONDARY,

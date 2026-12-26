@@ -1,0 +1,41 @@
+name: Staff navigation checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/staff-navigation.yml'
+      - 'app/src/**/Staff*Test.kt'
+      - 'app/src/main/java/com/example/ui/features/main/**'
+      - 'app/src/main/java/com/example/ui/features/personnel/**'
+      - 'app/src/main/java/com/example/ui/navigation/**'
+      - 'app/src/main/java/com/example/core/Rbac.kt'
+permissions:
+  contents: read
+jobs:
+  access:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: temurin
+      - name: Use synthetic loopback configuration
+        run: |
+          printf '%s\n' SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_ANON_KEY=local-test SUPABASE_PUBLISHABLE_KEY=local-test SUPABASE_JWKS_URL=http://127.0.0.1:54321/jwks > .env
+      - name: Check routes and compile the device tests
+        run: bash gradlew :app:testDebugUnitTest --tests '*StaffAccessTest' --tests '*PushNotificationRoutingTest' :app:assembleDebugAndroidTest
+      - name: Enable acceleration for this runner
+        run: sudo setfacl -m u:"$(id -un)":rw /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          disable-animations: true
+          script: bash gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.example.StaffNavigationTest
+      - name: Check Android lint
+        run: bash gradlew :app:lintDebug

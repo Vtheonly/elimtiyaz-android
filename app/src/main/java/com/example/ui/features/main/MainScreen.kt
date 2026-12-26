@@ -83,8 +83,14 @@ val HUB_TABS = listOf(
     HubTab("crm", "CRM", Icons.Default.Group, Permission.VIEW_ROSTER, null),
     HubTab("academics", "Pédagogie", Icons.AutoMirrored.Filled.MenuBook, Permission.VIEW_ACADEMICS, null),
     HubTab("financials", "Finances", Icons.Default.Payments, Permission.VIEW_FINANCIALS, null),
-    HubTab("personnel", "Personnel", Icons.Default.Person, Permission.VIEW_PERSONNEL, null),
+    HubTab("personnel", "Personnel", Icons.Default.Person, null, Role.STAFF_ROLES),
 )
+
+internal fun visibleHubTabs(session: Session): List<HubTab> = HUB_TABS.filter { tab ->
+    val permOk = tab.requiresPermission?.let { session.can(it) } ?: true
+    val roleOk = tab.requiresRole?.let { session.role in it } ?: true
+    permOk && roleOk
+}
 
 @Composable
 fun MainScreen(
@@ -126,22 +132,20 @@ fun MainScreen(
 ) {
     if (session == null) return
 
-    val visibleTabs = HUB_TABS.filter { tab ->
-        val permOk = tab.requiresPermission?.let { session.can(it) } ?: true
-        val roleOk = tab.requiresRole?.let { session.role in it } ?: true
-        permOk && roleOk
-    }
+    if (session.role !in Role.STAFF_ROLES) return
+    val visibleTabs = visibleHubTabs(session)
 
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var selectedTab by rememberSaveable(session.userId, session.tenantId, visibleTabs) { mutableIntStateOf(0) }
     val safeSelected = selectedTab.coerceAtMost(visibleTabs.lastIndex)
 
     
     val tabHistory = rememberSaveable(
-    saver = listSaver(
-        save = { it.toList() },
-        restore = { mutableStateListOf<Int>().apply { addAll(it) } }
-    )
-) { mutableStateListOf(0) }
+        session.userId, session.tenantId, visibleTabs,
+        saver = listSaver(
+            save = { it.toList() },
+            restore = { mutableStateListOf<Int>().apply { addAll(it) } }
+        )
+    ) { mutableStateListOf(0) }
 
     val selectTab: (Int) -> Unit = { index ->
         val validIndex = index.coerceIn(0, visibleTabs.lastIndex)

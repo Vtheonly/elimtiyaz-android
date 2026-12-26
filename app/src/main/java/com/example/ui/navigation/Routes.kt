@@ -1,6 +1,8 @@
 package com.example.ui.navigation
 
 import com.example.core.Permission
+import com.example.core.Session
+import com.example.core.Role
 import kotlin.reflect.KClass
 import kotlinx.serialization.Serializable
 
@@ -123,7 +125,8 @@ val RoutePermissions: Map<KClass<out Route>, Permission> = mapOf(
     Routes.CrmHub::class to Permission.VIEW_ROSTER,
     Routes.AcademicsHub::class to Permission.VIEW_ACADEMICS,
     Routes.FinancialsHub::class to Permission.VIEW_FINANCIALS,
-    Routes.PersonnelHub::class to Permission.VIEW_PERSONNEL,
+    // Personal workspace and self profile are staff entry points.
+    // The employee directory and its detail route require VIEW_PERSONNEL.
 
     // Chat (T-102-follow-up): staff chat access — USE_CHAT (core/Rbak.kt)
     Routes.Chat::class to Permission.USE_CHAT,
@@ -135,7 +138,6 @@ val RoutePermissions: Map<KClass<out Route>, Permission> = mapOf(
     Routes.StudentDetail::class to Permission.VIEW_ROSTER,
     Routes.ParentDetail::class to Permission.VIEW_ROSTER,
     Routes.BatchRegistration::class to Permission.CREATE_PARENT,
-    Routes.Profile::class to Permission.VIEW_PERSONNEL,
     Routes.GlobalSearch::class to Permission.VIEW_ROSTER,
 
     // Financials detail routes
@@ -180,3 +182,9 @@ val RoutePermissions: Map<KClass<out Route>, Permission> = mapOf(
  *         (accessible to any signed-in user).
  */
 fun permissionFor(route: KClass<out Route>): Permission? = RoutePermissions[route]
+
+/** Shared by direct navigation and nested staff tabs. Never infer grants from job titles. */
+internal fun canOpenStaffRoute(session: Session?, route: KClass<out Route>): Boolean {
+    if (session == null || session.role !in Role.STAFF_ROLES) return false
+    return permissionFor(route)?.let { session.can(it) } ?: true
+}
