@@ -20,7 +20,7 @@ import java.util.TreeMap
  *
  * The owner's mandate: identical statistics on BOTH platforms from ONE
  * canonical derivation — the corpus category `executive_statistics`
- * (financial-tests/equivalence/scenarios/executive_statistics_*.json)
+ * (src/tests/equivalence/scenarios/executive_statistics_*.json)
  * pins desktop ≡ android centime-exact on EVERY value.
  *
  * UNITS: all monetary values are CENTIMES (Long) — the Android engine's

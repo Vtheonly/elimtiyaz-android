@@ -21,11 +21,11 @@ class AndroidEquivalenceTest {
     fun runCanonicalScenarios() {
         val scenariosDir = resolve(
             "androidEquivalence.scenariosDir",
-            "financial-tests/equivalence/scenarios",
+            "src/tests/equivalence/scenarios",
         )
         val outputDir = resolve(
             "androidEquivalence.outputDir",
-            "financial-tests/equivalence/results/android",
+            "src/tests/equivalence/results/android",
         )
         require(scenariosDir.isDirectory) {
             "Scenarios directory not found: ${scenariosDir.absolutePath} — " +
@@ -49,6 +49,8 @@ class AndroidEquivalenceTest {
      */
     private fun resolve(property: String, relative: String): File {
         System.getProperty(property)?.let { return File(it) }
+        val env = if (property.endsWith("scenariosDir")) "ANDROID_EQ_SCENARIOS" else "ANDROID_EQ_OUTPUT"
+        System.getenv(env)?.let { return File(it) }
 
         val cwd = File(System.getProperty("user.dir") ?: ".")
         val inCwd = File(cwd, relative)

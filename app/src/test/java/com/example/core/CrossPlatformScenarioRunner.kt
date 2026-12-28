@@ -16,7 +16,7 @@ import org.junit.Test
  * The original 8 YAML scenario files (`financial-tests/scenarios/`) were
  * RETIRED 2026-09-03 (T-043 pass 2, ADR-006 — hub repo): every scenario's
  * semantics live on in BOTH surviving places — the JSON corpus
- * (`financial-tests/equivalence/scenarios/`) and this runner's hardcoded
+ * (`src/tests/equivalence/scenarios/`) and this runner's hardcoded
  * set. The .yml tree was documentation-only drift-bait (DEAD-004): neither
  * runner ever READ the files.
  *
